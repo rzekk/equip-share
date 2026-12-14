@@ -2,12 +2,16 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/user_profile.dart';
 
+/// Контракт доступу до додаткових даних профілю користувача.
 abstract interface class UserProfileRepository {
+  /// Повертає профіль або null, якщо документ ще не створено.
   Future<UserProfile?> load(String uid);
 
+  /// Зберігає (створює або оновлює) профіль.
   Future<void> save(String uid, UserProfile profile);
 }
 
+/// Реалізація на Cloud Firestore: документ `users/{uid}`.
 class FirestoreUserProfileRepository implements UserProfileRepository {
   FirestoreUserProfileRepository(this._db);
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_scope.dart';
+import 'core/config/app_config.dart';
 import 'core/services/analytics_service.dart';
 import 'core/storage/local_storage.dart';
 import 'core/theme/app_theme.dart';
@@ -97,9 +98,21 @@ class EquipShareApp extends StatelessWidget {
           ),
         ],
         child: MaterialApp(
-          title: 'EquipShare',
+          // Назва залежить від середовища; на вебі вона стає заголовком вкладки.
+          title: AppConfig.appName,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
+          // У dev-збірці в куті екрана відображається стрічка «DEV».
+          builder: (context, child) {
+            final app = child ?? const SizedBox.shrink();
+            if (AppConfig.isProd) return app;
+            return Banner(
+              message: 'DEV',
+              location: BannerLocation.bottomEnd,
+              color: Colors.deepOrange,
+              child: app,
+            );
+          },
           navigatorObservers: analytics.observers,
           home: const AuthGate(),
         ),

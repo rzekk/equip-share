@@ -1,9 +1,12 @@
 import 'models/booking.dart';
 import 'models/equipment.dart';
 
+/// Початкові (hardcoded) дані. Під час першого запуску їх записує в локальне
+/// сховище репозиторій; далі застосунок працює вже зі збереженими даними.
 abstract final class MockData {
   static const String allCategories = 'All';
 
+  /// Категорії для фільтра каталогу (разом із «All»).
   static const List<String> categories = [
     allCategories,
     'Laptops & PCs',
@@ -12,6 +15,7 @@ abstract final class MockData {
     'Measurement Tools',
   ];
 
+  /// Категорії для форми створення/редагування (без «All»).
   static List<String> get formCategories => categories.sublist(1);
 
   static const List<Equipment> equipment = [

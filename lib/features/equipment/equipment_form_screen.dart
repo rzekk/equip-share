@@ -7,6 +7,7 @@ import '../../core/constants/app_spacing.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/image_picking.dart';
 import '../../core/validators/validators.dart';
+import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/loading_button.dart';
@@ -23,10 +24,11 @@ class EquipmentFormScreen extends StatefulWidget {
   final Equipment? existing;
 
   static Future<void> open(BuildContext context, {Equipment? existing}) {
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => EquipmentFormScreen(existing: existing),
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: existing == null ? '/equipment/new' : '/equipment/edit'),
+        builder: (_) => EquipmentFormScreen(existing: existing),
+      ),
     );
   }
 
@@ -75,8 +77,7 @@ class _EquipmentFormScreenState extends State<EquipmentFormScreen> {
   }
 
   String? _validateInventory(String? value) {
-    final required =
-        Validators.required(value, message: 'Введіть інвентарний номер');
+    final required = Validators.required(value, message: 'Введіть інвентарний номер');
     if (required != null) return required;
     final taken = context
         .read<EquipmentNotifier>()
@@ -155,9 +156,7 @@ class _EquipmentFormScreenState extends State<EquipmentFormScreen> {
       }
       navigator.pop();
       messenger.showSnackBar(
-        SnackBar(
-            content: Text(
-                existing == null ? 'Обладнання додано.' : 'Зміни збережено.')),
+        SnackBar(content: Text(existing == null ? 'Обладнання додано.' : 'Зміни збережено.')),
       );
     } catch (_) {
       if (mounted) {
@@ -182,18 +181,14 @@ class _EquipmentFormScreenState extends State<EquipmentFormScreen> {
             const Icon(Icons.broken_image_outlined, color: AppColors.textHint),
       );
     } else {
-      preview =
-          const Icon(Icons.image_outlined, size: 32, color: AppColors.textHint);
+      preview = const Icon(Icons.image_outlined, size: 32, color: AppColors.textHint);
     }
     final hasPhoto = _pendingBytes != null || existingUrl != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text('Photo',
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text)),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
         const SizedBox(height: AppSpacing.small),
         Row(
           children: [
@@ -246,130 +241,99 @@ class _EquipmentFormScreenState extends State<EquipmentFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.white,
-      insetPadding: const EdgeInsets.all(16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 820),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.medium),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        title: Text(_isEdit ? 'Edit Equipment' : 'Add Equipment'),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.medium),
+            child: AppCard(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _isEdit ? 'Edit Equipment' : 'Add Equipment',
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(fontSize: 20),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _isEdit
-                                ? 'Update the equipment details and availability.'
-                                : 'Add shared equipment to the inventory.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
+                    AppTextField(
+                      label: 'Title',
+                      controller: _title,
+                      validator: (v) => Validators.required(v, message: 'Введіть назву'),
+                      textInputAction: TextInputAction.next,
                     ),
-                    IconButton(
-                      tooltip: 'Close',
-                      onPressed:
-                          _saving ? null : () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
+                    const SizedBox(height: AppSpacing.normal),
+                    AppTextField(
+                      label: 'Inventory Number',
+                      hint: 'INV-000-X',
+                      controller: _inventory,
+                      validator: _validateInventory,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: AppSpacing.normal),
+                    AppDropdown<String>(
+                      label: 'Category',
+                      value: _category,
+                      items: MockData.formCategories,
+                      labelOf: (c) => c,
+                      onChanged: (v) => setState(() => _category = v),
+                    ),
+                    const SizedBox(height: AppSpacing.normal),
+                    AppDropdown<EquipmentStatus>(
+                      label: 'Status',
+                      value: _status,
+                      items: EquipmentStatus.values,
+                      labelOf: (s) => s.label,
+                      onChanged: (v) => setState(() => _status = v),
+                    ),
+                    const SizedBox(height: AppSpacing.normal),
+                    AppTextField(
+                      label: 'Location',
+                      hint: 'Imaging Core · Lab 3.214',
+                      controller: _location,
+                      validator: (v) => Validators.required(v, message: 'Вкажіть розташування'),
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: AppSpacing.normal),
+                    AppTextField(
+                      label: 'Standard hold (hours)',
+                      controller: _hold,
+                      keyboardType: TextInputType.number,
+                      validator: _validateHold,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: AppSpacing.normal),
+                    AppTextField(
+                      label: 'Description',
+                      controller: _description,
+                      maxLines: 4,
+                    ),
+                    const SizedBox(height: AppSpacing.normal),
+                    _buildPhotoSection(),
+                    if (_error != null) ...[
+                      const SizedBox(height: AppSpacing.normal),
+                      StatusBanner(message: _error!),
+                    ],
+                    const SizedBox(height: AppSpacing.medium),
+                    Row(
+                      children: [
+                        LoadingButton(
+                          label: _isEdit ? 'Save Changes' : 'Create',
+                          isLoading: _saving,
+                          onPressed: _save,
+                        ),
+                        const SizedBox(width: AppSpacing.small),
+                        OutlinedButton(
+                          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.normal),
-                AppTextField(
-                  label: 'Title',
-                  controller: _title,
-                  validator: (v) =>
-                      Validators.required(v, message: 'Введіть назву'),
-                  textInputAction: TextInputAction.next,
-                ),
-                const SizedBox(height: AppSpacing.normal),
-                AppTextField(
-                  label: 'Inventory Number',
-                  hint: 'INV-000-X',
-                  controller: _inventory,
-                  validator: _validateInventory,
-                  textInputAction: TextInputAction.next,
-                ),
-                const SizedBox(height: AppSpacing.normal),
-                AppDropdown<String>(
-                  label: 'Category',
-                  value: _category,
-                  items: MockData.formCategories,
-                  labelOf: (c) => c,
-                  onChanged: (v) => setState(() => _category = v),
-                ),
-                const SizedBox(height: AppSpacing.normal),
-                AppDropdown<EquipmentStatus>(
-                  label: 'Status',
-                  value: _status,
-                  items: EquipmentStatus.values,
-                  labelOf: (s) => s.label,
-                  onChanged: (v) => setState(() => _status = v),
-                ),
-                const SizedBox(height: AppSpacing.normal),
-                AppTextField(
-                  label: 'Location',
-                  hint: 'Imaging Core · Lab 3.214',
-                  controller: _location,
-                  validator: (v) =>
-                      Validators.required(v, message: 'Вкажіть розташування'),
-                  textInputAction: TextInputAction.next,
-                ),
-                const SizedBox(height: AppSpacing.normal),
-                AppTextField(
-                  label: 'Standard hold (hours)',
-                  controller: _hold,
-                  keyboardType: TextInputType.number,
-                  validator: _validateHold,
-                  textInputAction: TextInputAction.next,
-                ),
-                const SizedBox(height: AppSpacing.normal),
-                AppTextField(
-                  label: 'Description',
-                  controller: _description,
-                  maxLines: 4,
-                ),
-                const SizedBox(height: AppSpacing.normal),
-                _buildPhotoSection(),
-                if (_error != null) ...[
-                  const SizedBox(height: AppSpacing.normal),
-                  StatusBanner(message: _error!),
-                ],
-                const SizedBox(height: AppSpacing.medium),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    OutlinedButton(
-                      onPressed:
-                          _saving ? null : () => Navigator.of(context).pop(),
-                      child: const Text('Cancel'),
-                    ),
-                    const SizedBox(width: AppSpacing.small),
-                    LoadingButton(
-                      label: _isEdit ? 'Save Changes' : 'Create',
-                      isLoading: _saving,
-                      onPressed: _save,
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
         ),

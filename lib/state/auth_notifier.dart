@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import '../core/services/analytics_service.dart';
+import '../core/utils/app_logger.dart';
 import '../core/storage/local_storage.dart';
 import '../data/models/app_user.dart';
 import '../data/repositories/auth_repository.dart';
 import 'safe_notifier.dart';
 
+/// Стан автентифікації (завдання 3.1): поточний користувач, вхід, реєстрація,
+/// вихід. Екрани не звертаються до репозиторію напряму — лише до цього класу.
 class AuthNotifier extends SafeNotifier {
   AuthNotifier({
     required AuthRepository repository,
@@ -70,6 +73,7 @@ class AuthNotifier extends SafeNotifier {
       );
       await _saveRememberMe(email.trim(), rememberMe);
       _analytics.logLogin();
+      AppLogger.info('Вхід виконано');
       return true;
     } on AuthException catch (e) {
       _error = e.message;
@@ -104,6 +108,7 @@ class AuthNotifier extends SafeNotifier {
 
   Future<void> signOut() async {
     _analytics.logEvent('logout');
+    AppLogger.info('Вихід з облікового запису');
     try {
       await _repository.signOut();
     } on AuthException catch (e) {

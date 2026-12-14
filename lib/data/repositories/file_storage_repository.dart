@@ -69,7 +69,9 @@ class SupabaseStorageRepository implements FileStorageRepository {
             uri,
             headers: {
               'apikey': anonKey,
-              'Authorization': 'Bearer $anonKey',
+              // Старий ключ anon — це JWT (eyJ...), його передаємо й як Bearer.
+              // Новий publishable-ключ (sb_publishable_...) — не JWT, лише в apikey.
+              if (anonKey.startsWith('eyJ')) 'Authorization': 'Bearer $anonKey',
               'Content-Type': contentType,
               'Cache-Control': 'max-age=3600',
             },

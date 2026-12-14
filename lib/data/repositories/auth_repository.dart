@@ -1,5 +1,6 @@
 import '../models/app_user.dart';
 
+/// Помилка автентифікації із зрозумілим користувачу повідомленням.
 class AuthException implements Exception {
   const AuthException(this.code, this.message);
 

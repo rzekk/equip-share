@@ -1,0 +1,96 @@
+name: CI/CD
+
+# Перевірка (analyze + test) виконується для кожного push і pull request.
+# Збирання та розгортання — лише для push у гілки develop (dev) і main (prod)
+# або під час ручного запуску з вибором середовища.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Середовище для збірки та розгортання
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Unit & widget tests
+        run: flutter test
+
+  build-deploy:
+    name: Build web & deploy
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      # Ручний запуск — вибране середовище; push у main — prod; інакше — dev.
+      APP_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/main' && 'prod' || 'dev') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Flutter Web (${{ env.APP_ENV }})
+        run: >
+          flutter build web --release
+          --dart-define-from-file=config/${{ env.APP_ENV }}.json
+          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+
+      - name: Save build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-${{ env.APP_ENV }}
+          path: build/web
+          retention-days: 14
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ secrets.FIREBASE_PROJECT_ID }}
+          # prod → основний сайт (live), dev → окремий preview-канал «dev».
+          channelId: ${{ env.APP_ENV == 'prod' && 'live' || 'dev' }}

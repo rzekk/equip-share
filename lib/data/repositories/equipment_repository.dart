@@ -21,6 +21,7 @@ abstract interface class EquipmentRepository {
   Future<void> delete(String id);
 }
 
+/// Реалізація на Cloud Firestore: колекція `equipment`, документ на кожну одиницю.
 class FirestoreEquipmentRepository implements EquipmentRepository {
   FirestoreEquipmentRepository(this._db);
 

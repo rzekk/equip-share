@@ -1,4 +1,4 @@
-# EquipShare (Flutter Web) — лабораторні роботи №4–6
+# EquipShare (Flutter Web) — лабораторні роботи №4–7
 
 Автентифікація через Firebase Auth, аналітика Firebase Analytics,
 звіти про помилки Sentry (Firebase Crashlytics не підтримує Web), валідація форм.
@@ -64,3 +64,29 @@ flutter test
   `SupabaseStorageRepository`; `MediaNotifier` перевіряє тип (JPG/PNG/WebP) і розмір (до 2 МБ).
   Фото використовуються для обладнання (форма) та аватара профілю. Політики — `supabase_policies.sql`.
   Запуск: `flutter run -d chrome --dart-define=SUPABASE_URL=https://xxxx.supabase.co --dart-define=SUPABASE_ANON_KEY=...`
+
+## Лабораторна робота №7: середовища та CI/CD
+**Два середовища (Flutter Web, `--dart-define-from-file`).** Параметри лежать у `config/dev.json` та
+`config/prod.json`, читає їх `lib/core/config/app_config.dart`.
+
+| Параметр | dev | prod |
+|---|---|---|
+| `APP_ENV` | dev | prod |
+| `APP_NAME` | EquipShare Dev | EquipShare |
+| `ENABLE_LOGGING` | true | false |
+| `SUPABASE_BUCKET` | images | images |
+
+Запуск без редагування коду:
+```bash
+flutter run -d chrome --dart-define-from-file=config/dev.json  --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+flutter run -d chrome --dart-define-from-file=config/prod.json --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+```
+Відмінності видно під час запуску: у dev є стрічка «DEV» у куті екрана, заголовок вкладки «EquipShare Dev»
+і логи `[EquipShare/dev]` у консолі; у prod їх немає.
+
+**CI/CD (GitHub Actions)**, файл `.github/workflows/ci-cd.yml`:
+`checkout → Flutter → pub get → analyze → test → build web (config/<env>.json) → artifact → Firebase Hosting`.
+- push у `develop` → dev (preview-канал `dev`), push у `main` → prod (`live`), pull request → лише перевірка,
+  ручний запуск → вибір середовища.
+- Secrets репозиторію: `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
+- `firebase.json` налаштовує Hosting (`build/web`, перенаправлення на `index.html`).

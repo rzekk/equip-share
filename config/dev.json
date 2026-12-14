@@ -1,0 +1,6 @@
+{
+  "APP_ENV": "dev",
+  "APP_NAME": "EquipShare Dev",
+  "ENABLE_LOGGING": true,
+  "SUPABASE_BUCKET": "images"
+}
