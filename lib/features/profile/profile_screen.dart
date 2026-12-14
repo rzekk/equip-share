@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../core/app_scope.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/services/crash_reporter.dart';
 import '../../core/theme/app_colors.dart';
@@ -11,10 +11,15 @@ import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/loading_button.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../data/models/app_user.dart';
-import '../../data/repositories/auth_repository.dart';
+import '../../state/auth_notifier.dart';
+import '../../state/profile_notifier.dart';
 import 'widgets/avatar_picker_dialog.dart';
 import 'widgets/profile_photo.dart';
 
+/// Керування профілем і зміна пароля (ФВ-33…ФВ-42). Стан і запити живуть у
+/// ProfileNotifier; екран тримає лише контролери полів (ефемерний стан).
+/// Ім'я та фото зберігаються у Firebase Auth, відділ і телефон — локально
+/// (SharedPreferences), окремо для кожного користувача.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.user});
 
@@ -28,22 +33,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _profileFormKey = GlobalKey<FormState>();
   final _passwordFormKey = GlobalKey<FormState>();
 
-  late final _nameController = TextEditingController(text: widget.user.name);
-  late final _emailController = TextEditingController(text: widget.user.email);
-  final _departmentController = TextEditingController();
-  final _phoneController = TextEditingController();
+  late final TextEditingController _nameController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _departmentController;
+  late final TextEditingController _phoneController;
   final _currentPassword = TextEditingController();
   final _newPassword = TextEditingController();
   final _confirmPassword = TextEditingController();
 
-  bool _savingProfile = false;
-  bool _updatingPhoto = false;
-  bool _changingPassword = false;
-  String? _profileMessage;
-  String? _profileError;
-  String? _passwordMessage;
-  String? _passwordError;
-  bool _passwordNeedsRelogin = false;
+  @override
+  void initState() {
+    super.initState();
+    final profile = context.read<ProfileNotifier>();
+    _nameController = TextEditingController(text: widget.user.name);
+    _emailController = TextEditingController(text: widget.user.email);
+    _departmentController = TextEditingController(text: profile.department);
+    _phoneController = TextEditingController(text: profile.phone);
+    _fieldsFilled = profile.loaded;
+  }
+
+  /// Відділ і телефон приходять із Firestore асинхронно — заповнюємо поля один раз.
+  bool _fieldsFilled = false;
+
+  void _fillFromProfile(ProfileNotifier profile) {
+    if (_fieldsFilled || !profile.loaded) return;
+    _fieldsFilled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _departmentController.text = profile.department;
+      _phoneController.text = profile.phone;
+    });
+  }
 
   @override
   void dispose() {
@@ -62,99 +82,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _saveProfile() async {
-    if (_savingProfile) return;
     if (!_profileFormKey.currentState!.validate()) return;
-    final scope = AppScope.of(context);
-    setState(() {
-      _savingProfile = true;
-      _profileMessage = null;
-      _profileError = null;
-    });
-    try {
-      await scope.authRepository.updateProfile(displayName: _nameController.text);
-      scope.analytics.logEvent('profile_updated');
-      if (mounted) setState(() => _profileMessage = 'Зміни збережено.');
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _profileError = e.message);
-    } finally {
-      if (mounted) setState(() => _savingProfile = false);
-    }
+    await context.read<ProfileNotifier>().saveProfile(
+          name: _nameController.text,
+          department: _departmentController.text,
+          phone: _phoneController.text,
+        );
   }
 
   void _cancelProfile() {
-    setState(() {
-      _nameController.text = widget.user.name;
-      _departmentController.clear();
-      _phoneController.clear();
-      _profileMessage = null;
-      _profileError = null;
-    });
+    final profile = context.read<ProfileNotifier>();
+    _nameController.text = widget.user.name;
+    _departmentController.text = profile.department;
+    _phoneController.text = profile.phone;
+    profile.clearProfileMessages();
     _profileFormKey.currentState?.reset();
   }
 
   Future<void> _changePhoto() async {
+    final profile = context.read<ProfileNotifier>();
     final url = await showDialog<String>(
       context: context,
-      builder: (_) => AvatarPickerDialog(currentUrl: widget.user.photoUrl),
+      builder: (_) => AvatarPickerDialog(uid: widget.user.uid, currentUrl: widget.user.photoUrl),
     );
-    if (url == null || !mounted) return;
-    await _runPhotoUpdate(() => AppScope.of(context).authRepository.updateProfile(photoUrl: url), 'avatar_changed');
-  }
-
-  Future<void> _removePhoto() => _runPhotoUpdate(
-        () => AppScope.of(context).authRepository.updateProfile(clearPhoto: true),
-        'avatar_removed',
-      );
-
-  Future<void> _runPhotoUpdate(Future<void> Function() action, String event) async {
-    final scope = AppScope.of(context);
-    setState(() {
-      _updatingPhoto = true;
-      _profileMessage = null;
-      _profileError = null;
-    });
-    try {
-      await action();
-      scope.analytics.logEvent(event);
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _profileError = e.message);
-    } finally {
-      if (mounted) setState(() => _updatingPhoto = false);
-    }
+    if (url == null) return;
+    await profile.setPhoto(url);
   }
 
   Future<void> _updatePassword() async {
-    if (_changingPassword) return;
     if (!_passwordFormKey.currentState!.validate()) return;
-    final scope = AppScope.of(context);
-    setState(() {
-      _changingPassword = true;
-      _passwordMessage = null;
-      _passwordError = null;
-      _passwordNeedsRelogin = false;
-    });
-    try {
-      await scope.authRepository.changePassword(
-        currentPassword: _currentPassword.text,
-        newPassword: _newPassword.text,
-      );
-      scope.analytics.logEvent('password_changed');
-      if (!mounted) return;
-      _currentPassword.clear();
-      _newPassword.clear();
-      _confirmPassword.clear();
-      _passwordFormKey.currentState?.reset();
-      setState(() => _passwordMessage = 'Пароль успішно оновлено.');
-    } on AuthException catch (e) {
-      if (!mounted) return;
-      final wrongCurrent = e.code == 'wrong-password' || e.code == 'invalid-credential';
-      setState(() {
-        _passwordError = wrongCurrent ? 'Поточний пароль введено невірно.' : e.message;
-        _passwordNeedsRelogin = e.requiresRecentLogin;
-      });
-    } finally {
-      if (mounted) setState(() => _changingPassword = false);
-    }
+    final ok = await context.read<ProfileNotifier>().changePassword(
+          currentPassword: _currentPassword.text,
+          newPassword: _newPassword.text,
+        );
+    if (!ok || !mounted) return;
+    _currentPassword.clear();
+    _newPassword.clear();
+    _confirmPassword.clear();
+    _passwordFormKey.currentState?.reset();
   }
 
   Future<void> _sendTestError() async {
@@ -168,32 +133,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= kWideBreakpoint;
-    final profileCard = _buildProfileCard();
-    final securityCard = _buildSecurityCard();
+    final profile = context.watch<ProfileNotifier>();
+    _fillFromProfile(profile);
+    final profileCard = _buildProfileCard(profile);
+    final securityCard = _buildSecurityCard(profile);
 
     return Column(
       children: [
-        Container(
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium),
-          alignment: Alignment.centerLeft,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(bottom: BorderSide(color: AppColors.border)),
-          ),
-          child: const Text.rich(
-            TextSpan(
-              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-              children: [
-                TextSpan(text: 'EquipShare Portal  /  Settings  /  '),
-                TextSpan(
-                  text: 'Profile',
-                  style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
-        ),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpacing.medium),
@@ -233,7 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildProfileCard() {
+  Widget _buildProfileCard(ProfileNotifier profile) {
     return AppCard(
       child: Form(
         key: _profileFormKey,
@@ -248,9 +194,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ProfilePhoto(
               initials: widget.user.initials,
               imageUrl: widget.user.photoUrl,
-              busy: _updatingPhoto,
+              busy: profile.updatingPhoto,
               onChange: _changePhoto,
-              onRemove: _removePhoto,
+              onRemove: profile.removePhoto,
             ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: AppSpacing.normal),
@@ -272,28 +218,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
             AppTextField(
               label: 'Department',
               controller: _departmentController,
+              helper: 'Зберігається в Cloud Firestore (users/{uid}).',
             ),
             const SizedBox(height: AppSpacing.normal),
             AppTextField(
               label: 'Phone Number',
               controller: _phoneController,
               keyboardType: TextInputType.phone,
+              helper: 'Зберігається в Cloud Firestore (users/{uid}).',
             ),
-            if (_profileError != null) ...[
+            if (profile.profileError != null) ...[
               const SizedBox(height: AppSpacing.normal),
-              StatusBanner(message: _profileError!),
+              StatusBanner(message: profile.profileError!),
             ],
-            if (_profileMessage != null) ...[
+            if (profile.profileMessage != null) ...[
               const SizedBox(height: AppSpacing.normal),
-              StatusBanner(kind: BannerKind.success, message: _profileMessage!),
+              StatusBanner(kind: BannerKind.success, message: profile.profileMessage!),
             ],
             const SizedBox(height: AppSpacing.medium),
             Row(
               children: [
-                LoadingButton(label: 'Save Changes', isLoading: _savingProfile, onPressed: _saveProfile),
+                LoadingButton(label: 'Save Changes', isLoading: profile.savingProfile, onPressed: _saveProfile),
                 const SizedBox(width: AppSpacing.small),
                 OutlinedButton(
-                  onPressed: _savingProfile ? null : _cancelProfile,
+                  onPressed: profile.savingProfile ? null : _cancelProfile,
                   child: const Text('Cancel'),
                 ),
               ],
@@ -304,7 +252,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildSecurityCard() {
+  Widget _buildSecurityCard(ProfileNotifier profile) {
     return AppCard(
       child: Form(
         key: _passwordFormKey,
@@ -361,26 +309,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-            if (_passwordError != null) ...[
+            if (profile.passwordError != null) ...[
               const SizedBox(height: AppSpacing.normal),
               StatusBanner(
-                message: _passwordError!,
-                action: _passwordNeedsRelogin
+                message: profile.passwordError!,
+                action: profile.passwordNeedsRelogin
                     ? TextButton(
-                        onPressed: () => AppScope.of(context).authRepository.signOut(),
+                        onPressed: () => context.read<AuthNotifier>().signOut(),
                         child: const Text('Увійти повторно'),
                       )
                     : null,
               ),
             ],
-            if (_passwordMessage != null) ...[
+            if (profile.passwordMessage != null) ...[
               const SizedBox(height: AppSpacing.normal),
-              StatusBanner(kind: BannerKind.success, message: _passwordMessage!),
+              StatusBanner(kind: BannerKind.success, message: profile.passwordMessage!),
             ],
             const SizedBox(height: AppSpacing.medium),
             LoadingButton(
               label: 'Update Password',
-              isLoading: _changingPassword,
+              isLoading: profile.changingPassword,
               onPressed: _updatePassword,
             ),
           ],

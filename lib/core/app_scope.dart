@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import '../data/repositories/auth_repository.dart';
 import 'services/analytics_service.dart';
 
+/// Надає залежності (репозиторій автентифікації та аналітику) всьому дереву віджетів.
+/// Прості залежності без сторонніх пакетів керування станом.
 class AppScope extends InheritedWidget {
   const AppScope({
     super.key,

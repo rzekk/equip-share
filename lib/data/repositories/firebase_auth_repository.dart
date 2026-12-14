@@ -5,7 +5,6 @@ import '../../core/services/crash_reporter.dart';
 import '../models/app_user.dart';
 import 'auth_repository.dart';
 
-/// Реалізація [AuthRepository] поверх Firebase Authentication.
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository({FirebaseAuth? auth})
       : _auth = auth ?? FirebaseAuth.instance;
@@ -54,7 +53,6 @@ class FirebaseAuthRepository implements AuthRepository {
     bool rememberMe = false,
   }) {
     return _guard(() async {
-      // «Remember me»: на вебі керуємо збереженням сеансу (LOCAL — між запусками, SESSION — до закриття вкладки).
       if (kIsWeb) {
         await _auth
             .setPersistence(rememberMe ? Persistence.LOCAL : Persistence.SESSION);

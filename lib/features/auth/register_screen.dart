@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../core/app_scope.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/brand_logo.dart';
 import '../../core/widgets/loading_button.dart';
 import '../../core/widgets/status_banner.dart';
-import '../../data/repositories/auth_repository.dart';
+import '../../state/auth_notifier.dart';
 
 /// Екран реєстрації (ФВ-8). Form із валідацією: ім'я обов'язкове, email має
 /// коректний формат, пароль ≥ 8 символів із 1 спецсимволом, паролі збігаються.
@@ -24,8 +24,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
-  bool _loading = false;
-  String? _error;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AuthNotifier>().clearError();
+    });
+  }
 
   @override
   void dispose() {
@@ -37,34 +42,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
-    if (_loading) return;
+    final auth = context.read<AuthNotifier>();
+    if (auth.isBusy) return;
     if (!_formKey.currentState!.validate()) return;
 
-    final scope = AppScope.of(context);
     final navigator = Navigator.of(context);
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      await scope.authRepository.signUp(
-        fullName: _nameController.text,
-        email: _emailController.text,
-        password: _passwordController.text,
-      );
-      scope.analytics.logSignUp();
-      // Користувач уже авторизований: AuthGate покаже головний екран,
-      // а цей маршрут потрібно прибрати зі стека.
-      navigator.popUntil((route) => route.isFirst);
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+    final ok = await auth.signUp(
+      fullName: _nameController.text,
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+    // Користувач уже авторизований: AuthGate покаже головний екран,
+    // а цей маршрут потрібно прибрати зі стека.
+    if (ok) navigator.popUntil((route) => route.isFirst);
   }
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthNotifier>();
+    final loading = auth.isBusy;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -125,21 +121,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _submit(),
                   ),
-                  if (_error != null) ...[
+                  if (auth.error != null) ...[
                     const SizedBox(height: AppSpacing.normal),
-                    StatusBanner(message: _error!),
+                    StatusBanner(message: auth.error!),
                   ],
                   const SizedBox(height: AppSpacing.medium),
                   LoadingButton(
                     label: 'Create Account',
-                    isLoading: _loading,
+                    isLoading: loading,
                     expanded: true,
                     onPressed: _submit,
                   ),
                   const SizedBox(height: AppSpacing.small),
                   Center(
                     child: TextButton(
-                      onPressed: _loading ? null : () => Navigator.of(context).pop(),
+                      onPressed: loading ? null : () => Navigator.of(context).pop(),
                       child: const Text('Already have an account? Sign in'),
                     ),
                   ),

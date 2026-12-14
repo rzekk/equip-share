@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/app_scope.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/widgets/brand_logo.dart';
 import '../../data/models/app_user.dart';
+import '../../state/auth_notifier.dart';
+import '../bookings/bookings_screen.dart';
+import '../equipment/equipment_management_screen.dart';
 import '../profile/profile_screen.dart';
+import '../reports/reports_screen.dart';
 import 'catalog_screen.dart';
 import 'widgets/app_sidebar.dart';
-import 'widgets/placeholder_screen.dart';
+import 'widgets/shell_top_bar.dart';
 
-/// Каркас застосунку після входу: бічна панель + поточний розділ.
+/// Каркас застосунку після входу: бічна панель + верхня панель + поточний розділ.
 /// На вузьких екранах бічна панель стає висувним меню (Drawer).
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.user});
@@ -29,6 +34,14 @@ class _AppShellState extends State<AppShell> {
     'profile',
   ];
 
+  static const List<String> _sectionTitles = [
+    'Catalog',
+    'My Bookings',
+    'Equipment Management',
+    'Reports',
+    'Profile',
+  ];
+
   int _index = 0;
 
   @override
@@ -46,24 +59,23 @@ class _AppShellState extends State<AppShell> {
     AppScope.of(context).analytics.logScreen(_sectionNames[i]);
   }
 
-  Future<void> _logout() async {
-    final scope = AppScope.of(context);
-    scope.analytics.logEvent('logout');
-    // Після виходу AuthGate автоматично показує екран входу.
-    await scope.authRepository.signOut();
-  }
+  void _openProfile() => _select(AppSidebar.profileIndex);
+
+  Future<void> _logout() => context.read<AuthNotifier>().signOut();
 
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= kWideBreakpoint;
-    final pages = <Widget>[
-      CatalogScreen(user: widget.user),
-      const PlaceholderScreen(title: 'My Bookings'),
-      const PlaceholderScreen(title: 'Equipment Management'),
-      const PlaceholderScreen(title: 'Reports'),
-      ProfileScreen(user: widget.user),
-    ];
-    final body = IndexedStack(index: _index, children: pages);
+    final body = IndexedStack(
+      index: _index,
+      children: [
+        const CatalogScreen(),
+        const BookingsScreen(),
+        const EquipmentManagementScreen(),
+        const ReportsScreen(),
+        ProfileScreen(user: widget.user),
+      ],
+    );
 
     if (isWide) {
       return Scaffold(
@@ -75,7 +87,21 @@ class _AppShellState extends State<AppShell> {
               onSelected: _select,
               onLogout: _logout,
             ),
-            Expanded(child: body),
+            Expanded(
+              child: Column(
+                children: [
+                  ShellTopBar(
+                    user: widget.user,
+                    sectionTitle: _sectionTitles[_index],
+                    showSearch: _index == 0,
+                    showNewBooking: _index == 1,
+                    onProfile: _openProfile,
+                    onNewBooking: () => _select(0),
+                  ),
+                  Expanded(child: body),
+                ],
+              ),
+            ),
           ],
         ),
       );
@@ -86,6 +112,11 @@ class _AppShellState extends State<AppShell> {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         title: const BrandLogo(),
+        actions: [
+          const NotificationsButton(),
+          UserChip(user: widget.user, showName: false, onTap: _openProfile),
+          const SizedBox(width: AppSpacing.small),
+        ],
       ),
       drawer: Drawer(
         child: AppSidebar(

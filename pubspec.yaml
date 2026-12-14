@@ -1,5 +1,5 @@
 name: equipshare
-description: EquipShare - система бронювання спільного обладнання (лабораторна робота №4, Flutter Web).
+description: EquipShare - система бронювання спільного обладнання (лабораторні роботи №4–6, Flutter Web).
 publish_to: "none"
 version: 0.1.0+1
 
@@ -11,10 +11,18 @@ dependencies:
     sdk: flutter
   # Версії підставить `flutter pub add firebase_core firebase_auth firebase_analytics sentry_flutter`
   # (команда замінить `any` на актуальні діапазони ^x.y.z).
-  firebase_core: ^5.1.0
-  firebase_auth: ^7.0.1
-  firebase_analytics: ^13.0.1
-  sentry_flutter: ^10.3.0
+  firebase_core: any
+  firebase_auth: any
+  firebase_analytics: any
+  # Лабораторна №6: хмарна база даних
+  cloud_firestore: any
+  # Лабораторна №6: файли й медіа (Supabase Storage через REST)
+  http: any
+  image_picker: any
+  sentry_flutter: any
+  # Лабораторна №5: керування станом і локальне сховище
+  provider: ^6.1.2
+  shared_preferences: ^2.3.2
 
 dev_dependencies:
   flutter_test:

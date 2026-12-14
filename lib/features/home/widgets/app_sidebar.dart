@@ -27,6 +27,9 @@ class AppSidebar extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final VoidCallback onLogout;
 
+  /// Індекс розділу «Profile» (останній пункт меню).
+  static const int profileIndex = 4;
+
   static const List<_NavItem> _items = [
     _NavItem('Catalog', Icons.grid_view_outlined),
     _NavItem('My Bookings', Icons.calendar_today_outlined),
@@ -73,28 +76,41 @@ class AppSidebar extends StatelessWidget {
               ),
             ),
             const Divider(height: 24),
+            // Картка користувача відкриває профіль так само, як пункт «Profile».
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Row(
-                children: [
-                  UserAvatar(initials: user.initials, imageUrl: user.photoUrl, radius: 16),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Material(
+                color: selectedIndex == profileIndex ? AppColors.primarySoft : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => onSelected(profileIndex),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Row(
                       children: [
-                        Text(user.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                        Text(user.email,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                        UserAvatar(initials: user.initials, imageUrl: user.photoUrl, radius: 16),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(user.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                              Text(user.email,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, size: 16, color: AppColors.textHint),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ],

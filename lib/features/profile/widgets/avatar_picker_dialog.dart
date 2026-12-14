@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/image_picking.dart';
 import '../../../core/validators/validators.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../state/media_notifier.dart';
 
-/// Готові зображення з HTTPS-посиланнями (завантаження власних файлів — у ЛР №6).
+/// Готові зображення з HTTPS-посиланнями.
 const List<String> kPresetAvatars = [
   'https://api.dicebear.com/9.x/avataaars/png?seed=Felix&size=256',
   'https://api.dicebear.com/9.x/avataaars/png?seed=Aneka&size=256',
@@ -14,11 +17,12 @@ const List<String> kPresetAvatars = [
   'https://api.dicebear.com/9.x/avataaars/png?seed=Max&size=256',
 ];
 
-/// Діалог вибору фото профілю: набір готових зображень або власне HTTPS-посилання
-/// з попереднім переглядом. Повертає вибране посилання або null (скасування).
+/// Діалог вибору фото профілю: файл з пристрою (завантажується в хмарне сховище),
+/// набір готових зображень або власне HTTPS-посилання. Повертає посилання або null.
 class AvatarPickerDialog extends StatefulWidget {
-  const AvatarPickerDialog({super.key, this.currentUrl});
+  const AvatarPickerDialog({super.key, required this.uid, this.currentUrl});
 
+  final String uid;
   final String? currentUrl;
 
   @override
@@ -30,6 +34,7 @@ class _AvatarPickerDialogState extends State<AvatarPickerDialog> {
   final _urlController = TextEditingController();
   String? _selected;
   String? _previewUrl;
+  String? _uploadError;
 
   @override
   void initState() {
@@ -43,6 +48,27 @@ class _AvatarPickerDialogState extends State<AvatarPickerDialog> {
     super.dispose();
   }
 
+  Future<void> _uploadFromDevice() async {
+    final media = context.read<MediaNotifier>();
+    final picked = await pickImageFromGallery();
+    if (picked == null || !mounted) return;
+    setState(() => _uploadError = null);
+    final result = await media.uploadAvatar(
+      uid: widget.uid,
+      bytes: picked.bytes,
+      fileName: picked.name,
+    );
+    if (!mounted) return;
+    setState(() {
+      if (result.ok) {
+        _selected = result.url;
+        _previewUrl = result.url;
+      } else {
+        _uploadError = result.error;
+      }
+    });
+  }
+
   void _previewCustom() {
     if (_formKey.currentState!.validate()) {
       setState(() {
@@ -54,6 +80,7 @@ class _AvatarPickerDialogState extends State<AvatarPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final uploading = context.watch<MediaNotifier>().isUploading;
     return AlertDialog(
       title: const Text('Change photo'),
       content: SizedBox(
@@ -63,7 +90,23 @@ class _AvatarPickerDialogState extends State<AvatarPickerDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Оберіть зображення зі списку:', style: TextStyle(fontSize: 13)),
+              OutlinedButton.icon(
+                onPressed: uploading ? null : _uploadFromDevice,
+                icon: uploading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.upload_outlined, size: 16),
+                label: const Text('Upload from device'),
+              ),
+              if (_uploadError != null) ...[
+                const SizedBox(height: 8),
+                Text(_uploadError!, style: const TextStyle(fontSize: 12, color: AppColors.danger)),
+              ],
+              const Divider(height: 32),
+              const Text('або оберіть зображення зі списку:', style: TextStyle(fontSize: 13)),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 12,

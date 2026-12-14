@@ -1,0 +1,60 @@
+rules_version = '2';
+
+// EquipShare — правила доступу Cloud Firestore.
+// Вставляються у Firebase Console → Firestore Database → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Адміністратор — користувач, у документі якого users/{uid} поле role == 'admin'.
+    // Роль призначається вручну в консолі Firebase.
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
+    }
+
+    // Профіль користувача й його бронювання бачить і змінює лише він сам.
+    // Змінити власну роль користувач не може.
+    match /users/{uid} {
+      allow read: if isUser(uid);
+      allow create: if isUser(uid)
+        && request.resource.data.get('role', 'user') == 'user';
+      allow update: if isUser(uid)
+        && request.resource.data.get('role', 'user') == resource.data.get('role', 'user');
+      allow delete: if false;
+
+      match /bookings/{bookingId} {
+        allow read, delete: if isUser(uid);
+        allow create, update: if isUser(uid)
+          && request.resource.data.userId == uid
+          && request.resource.data.end > request.resource.data.start
+          && request.resource.data.status in
+             ['confirmed', 'pending', 'completed', 'cancelled'];
+      }
+    }
+
+    // Каталог обладнання: переглядають усі авторизовані користувачі,
+    // створюють, змінюють і видаляють лише адміністратори.
+    match /equipment/{equipmentId} {
+      allow read: if signedIn();
+
+      allow create: if isAdmin()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.maxHoldHours is int
+        && request.resource.data.maxHoldHours >= 1
+        && request.resource.data.maxHoldHours <= 72;
+
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}

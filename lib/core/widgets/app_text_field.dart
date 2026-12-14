@@ -24,6 +24,7 @@ class AppTextField extends StatefulWidget {
     this.textInputAction,
     this.onSubmitted,
     this.autofillHints,
+    this.maxLines = 1,
   });
 
   final String label;
@@ -41,6 +42,7 @@ class AppTextField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
   final Iterable<String>? autofillHints;
+  final int maxLines;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -89,6 +91,7 @@ class _AppTextFieldState extends State<AppTextField> {
         TextFormField(
           controller: widget.controller,
           obscureText: _obscure,
+          maxLines: widget.isPassword ? 1 : widget.maxLines,
           enabled: widget.enabled,
           keyboardType: widget.keyboardType,
           onChanged: widget.onChanged,
