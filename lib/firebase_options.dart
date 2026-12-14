@@ -7,12 +7,12 @@ class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform => web;
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'YOUR_API_KEY',
-    appId: 'YOUR_APP_ID',
-    messagingSenderId: 'YOUR_SENDER_ID',
-    projectId: 'YOUR_PROJECT_ID',
-    authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
-    storageBucket: 'YOUR_PROJECT_ID.appspot.com',
-    measurementId: 'G-XXXXXXXXXX',
+    apiKey: 'AIzaSyC3ObbUTYRo3uQEywuhofiFVu2M30e7svo',
+    appId: '1:352081231764:web:ad294247b8e94f22129981',
+    messagingSenderId: '352081231764',
+    projectId: 'equipshare-aba0b',
+    authDomain: 'equipshare-aba0b.firebaseapp.com',
+    storageBucket: 'equipshare-aba0b.firebasestorage.app',
+    measurementId: 'G-T6YJ9DCH7F',
   );
 }
