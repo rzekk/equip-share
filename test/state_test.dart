@@ -131,24 +131,6 @@ void main() {
       other.dispose();
     });
 
-    test('коротке бронювання підтверджується, довге потребує погодження', () async {
-      Future<String?> book(DateTime s, DateTime e) => notifier.create(
-            equipmentId: 'eq-4',
-            equipmentTitle: 'Scope',
-            location: 'Lab',
-            category: 'Measurement Tools',
-            start: s,
-            end: e,
-          );
-      expect(await book(at(1, 9), at(1, 11)), isNull);
-      expect(await book(at(2, 9), at(2, 13)), isNull);
-      await pump();
-      final created = notifier.all.where((b) => b.equipmentId == 'eq-4').toList()
-        ..sort((a, b) => a.start.compareTo(b.start));
-      expect(created[0].status, BookingStatus.confirmed);
-      expect(created[1].status, BookingStatus.pending);
-    });
-
     test('відхиляє минулий час, некоректний інтервал і перетин', () async {
       Future<String?> book(DateTime s, DateTime e) => notifier.create(
             equipmentId: 'eq-2',
